@@ -68,7 +68,7 @@
 
   function render(data, JsPDF) {
     const doc = new JsPDF({unit:'mm',format:'a4',compress:true});
-    const margin = 16, width = 178, bottom = 278;
+    const margin = 16, width = 178, bottom = 279;
     let y = 16;
     const navy = [25,48,76], ink = [37,45,56], muted = [84,98,115], mint = [186,228,210], teal = [35,111,98];
     function style(size,bold=false,color=ink) {
@@ -93,36 +93,44 @@
       y+=after;
     }
     function heading(value) {
-      ensure(22);y+=3;
+      ensure(18);y+=2;
       doc.setFillColor(...teal);doc.rect(margin,y,.9,5,'F');
-      style(11,true,navy);doc.text(value.toUpperCase(),margin+3,y+4);y+=7;
+      style(11,true,navy);doc.text(value.toUpperCase(),margin+3,y+4);y+=6;
       doc.setDrawColor(190,203,219);doc.setLineWidth(0.25);
-      doc.line(margin,y,margin+width,y);y+=2.5;
+      doc.line(margin,y,margin+width,y);y+=2;
     }
     function entry(title,subtitle,description) {
       ensure(18);
       paragraph(title,{size:11,bold:true,color:navy,after:0.5});
       paragraph(subtitle,{size:9.5,bold:true,color:teal,after:1});
-      paragraph(description,{after:2});
+      paragraph(description,{after:1.3});
     }
-    doc.setFillColor(...navy);doc.rect(0,0,210,43,'F');doc.setFillColor(...mint);doc.rect(0,43,210,1.5,'F');y=9;
+    doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillColor(...mint);doc.rect(0,34,210,1.5,'F');y=7;
     paragraph(data.name,{size:23,bold:true,color:[255,255,255],after:1.5});
     paragraph(data.title,{size:12,bold:true,color:mint,after:2});
-    paragraph([data.location,data.phone,data.email].filter(Boolean).join(' | '),{size:9,color:[255,255,255],after:0.5});y=48;
-    paragraph(data.linkedin,{size:9,color:navy,url:data.linkedin,after:0.5});
-    paragraph(data.site,{size:9,color:navy,url:data.site,after:1});
+    paragraph([data.location,data.phone,data.email].filter(Boolean).join(' | '),{size:9,color:[255,255,255],after:0.5});y=39;
+    style(9,false,navy);
+    const links=[data.linkedin,data.site].filter(Boolean);
+    const linkWidth=links.reduce((sum,url)=>sum+doc.getTextWidth(url),0)+6;
+    if(linkWidth<=width){
+      let x=margin;
+      for(const url of links){const tw=doc.getTextWidth(url);doc.text(url,x,y+3);doc.link(x,y,tw,4,{url});x+=tw+6;}
+      y+=5;
+    }else for(const url of links)paragraph(url,{size:9,color:navy,url,after:.5});
     heading('Resumo profissional');paragraph(data.summary);
     heading('Habilidades técnicas');
-    for(const skill of data.skills) {ensure(lines(skill.items.join(', '),9.5).length*4.085+8);paragraph(skill.title,{size:9.5,bold:true,color:navy,after:.3});paragraph(skill.items.join(', '),{size:9.5,after:1.7});}
+    for(const skill of data.skills) {ensure(lines(skill.items.join(', '),9.5).length*4.085+8);paragraph(skill.title,{size:9.5,bold:true,color:navy,after:.3});paragraph(skill.items.join(', '),{size:9.5,after:.8});}
     heading('Experiência profissional');
     for(const exp of data.experiences) {
       const count = exp === data.experiences[0] ? 4 : 2;
       const chosen=exp.bullets.slice(0,count);const leader=exp.bullets.find(b=>/liderança|mentoria/i.test(b));if(leader&&!chosen.includes(leader))chosen.push(leader);
-      const height=lines(exp.title,11,true).length*4.73+lines(exp.company+' | '+exp.period,9.5,true).length*4.085+lines(exp.description).length*4.3+chosen.reduce((sum,b)=>sum+lines('• '+b,9.5).length*4.085+.7,0)+(exp.technologies?lines(exp.technologies,9).length*3.87+2:0)+8;
-      ensure(Math.min(height,250));
+      const height=lines(exp.title,11,true).length*4.73+lines(exp.company+' | '+exp.period,9.5,true).length*4.085+lines(exp.description).length*4.3+chosen.reduce((sum,b)=>sum+lines('• '+b,9.5).length*4.085+.7,0)+(exp.technologies?lines(exp.technologies,9).length*3.87+2:0)+6;
+      const before=doc.getNumberOfPages();
+      ensure(Math.min(height+12,257));
+      if(doc.getNumberOfPages()!==before)heading('Experiência profissional – continuação');
       entry(exp.title,exp.company+' | '+exp.period,exp.description);
-      for(const bullet of chosen)paragraph('• '+bullet,{size:9.5,after:0.7});
-      paragraph(exp.technologies,{size:9,color:muted,after:2});y+=2;if(y<bottom){doc.setDrawColor(222,229,232);doc.setLineWidth(.18);doc.line(margin,y-1,194,y-1);}
+      for(const bullet of chosen)paragraph('• '+bullet,{size:9.5,after:0.4});
+      paragraph(exp.technologies,{size:9,color:muted,after:1});y+=1.3;if(y<bottom){doc.setDrawColor(222,229,232);doc.setLineWidth(.18);doc.line(margin,y-1,194,y-1);}
     }
     if(data.projects.length) {
       heading('Projetos & produtos digitais');
@@ -135,8 +143,13 @@
       heading('Formação acadêmica');
       for(const e of data.education) entry(e.title,e.details.join(' | '),'');
     }
-    if(data.languages.length){heading('Idiomas');paragraph(data.languages.join(' | '));}
-    if(data.availability.length){heading('Disponibilidade profissional');paragraph(data.availability.join(' | '));}
+    if(data.languages.length||data.availability.length){
+      const extra=[data.languages.join(' | '),data.availability.join(' | ')].filter(Boolean);
+      const extraHeight=extra.reduce((sum,value)=>sum+lines(value).length*4.3+1,0);
+      ensure(12+extraHeight);
+      heading('Informações adicionais');
+      for(const value of extra)paragraph(value,{after:1});
+    }
     const pages=doc.getNumberOfPages();
     for(let i=1;i<=pages;i++){
       doc.setPage(i);style(8,false,muted);
