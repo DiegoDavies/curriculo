@@ -70,13 +70,13 @@
     const doc = new JsPDF({unit:'mm',format:'a4',compress:true});
     const margin = 16, width = 178, bottom = 278;
     let y = 16;
-    const navy = [25,48,76], ink = [37,45,56], muted = [84,98,115];
+    const navy = [25,48,76], ink = [37,45,56], muted = [84,98,115], mint = [186,228,210], teal = [35,111,98];
     function style(size,bold=false,color=ink) {
       doc.setFont('helvetica',bold?'bold':'normal');
       doc.setFontSize(size); doc.setTextColor(...color);
     }
     function ensure(height) {
-      if (y+height>bottom) {doc.addPage();y=16;}
+      if (y+height>bottom) {doc.addPage();doc.setFillColor(...navy);doc.rect(0,0,210,15,'F');doc.setFillColor(...mint);doc.rect(0,15,210,1,'F');style(11,true,[255,255,255]);doc.text(data.name,margin,9.5);style(8,false,[255,255,255]);doc.text(data.title,194,9.5,{align:'right'});y=22;}
     }
     function lines(value,size=10,bold=false) {
       style(size,bold); return doc.splitTextToSize(value,width);
@@ -93,31 +93,36 @@
       y+=after;
     }
     function heading(value) {
-      ensure(19);y+=3;
-      paragraph(value.toUpperCase(),{size:11,bold:true,color:navy,after:1});
+      ensure(22);y+=3;
+      doc.setFillColor(...teal);doc.rect(margin,y,.9,5,'F');
+      style(11,true,navy);doc.text(value.toUpperCase(),margin+3,y+4);y+=7;
       doc.setDrawColor(190,203,219);doc.setLineWidth(0.25);
       doc.line(margin,y,margin+width,y);y+=2.5;
     }
     function entry(title,subtitle,description) {
       ensure(18);
-      paragraph(title,{size:10.5,bold:true,after:0.5});
-      paragraph(subtitle,{size:9,color:muted,after:1});
+      paragraph(title,{size:11,bold:true,color:navy,after:0.5});
+      paragraph(subtitle,{size:9.5,bold:true,color:teal,after:1});
       paragraph(description,{after:2});
     }
-    paragraph(data.name,{size:20,bold:true,color:navy,after:1});
-    paragraph(data.title,{size:12,bold:true,color:navy,after:2});
-    paragraph([data.location,data.phone,data.email].filter(Boolean).join(' | '),{size:9,after:0.5});
+    doc.setFillColor(...navy);doc.rect(0,0,210,43,'F');doc.setFillColor(...mint);doc.rect(0,43,210,1.5,'F');y=9;
+    paragraph(data.name,{size:23,bold:true,color:[255,255,255],after:1.5});
+    paragraph(data.title,{size:12,bold:true,color:mint,after:2});
+    paragraph([data.location,data.phone,data.email].filter(Boolean).join(' | '),{size:9,color:[255,255,255],after:0.5});y=48;
     paragraph(data.linkedin,{size:9,color:navy,url:data.linkedin,after:0.5});
     paragraph(data.site,{size:9,color:navy,url:data.site,after:1});
     heading('Resumo profissional');paragraph(data.summary);
     heading('Habilidades técnicas');
-    for(const skill of data.skills) paragraph(skill.title+': '+skill.items.join(', '),{size:9.5,after:1.5});
+    for(const skill of data.skills) {ensure(lines(skill.items.join(', '),9.5).length*4.085+8);paragraph(skill.title,{size:9.5,bold:true,color:navy,after:.3});paragraph(skill.items.join(', '),{size:9.5,after:1.7});}
     heading('Experiência profissional');
     for(const exp of data.experiences) {
       const count = exp === data.experiences[0] ? 4 : 2;
+      const chosen=exp.bullets.slice(0,count);const leader=exp.bullets.find(b=>/liderança|mentoria/i.test(b));if(leader&&!chosen.includes(leader))chosen.push(leader);
+      const height=lines(exp.title,11,true).length*4.73+lines(exp.company+' | '+exp.period,9.5,true).length*4.085+lines(exp.description).length*4.3+chosen.reduce((sum,b)=>sum+lines('• '+b,9.5).length*4.085+.7,0)+(exp.technologies?lines(exp.technologies,9).length*3.87+2:0)+8;
+      ensure(Math.min(height,250));
       entry(exp.title,exp.company+' | '+exp.period,exp.description);
-      for(const bullet of exp.bullets.slice(0,count))paragraph('• '+bullet,{size:9.5,after:0.7});
-      paragraph(exp.technologies,{size:9,color:muted,after:2});
+      for(const bullet of chosen)paragraph('• '+bullet,{size:9.5,after:0.7});
+      paragraph(exp.technologies,{size:9,color:muted,after:2});y+=2;if(y<bottom){doc.setDrawColor(222,229,232);doc.setLineWidth(.18);doc.line(margin,y-1,194,y-1);}
     }
     if(data.projects.length) {
       heading('Projetos & produtos digitais');
@@ -135,7 +140,7 @@
     const pages=doc.getNumberOfPages();
     for(let i=1;i<=pages;i++){
       doc.setPage(i);style(8,false,muted);
-      doc.text(data.name+' | '+i+'/'+pages,105,289,{align:'center'});
+      doc.setDrawColor(201,214,220);doc.setLineWidth(.25);doc.line(margin,284,194,284);doc.text(data.site.replace(/^https?:\/\//,'').replace(/\/$/,''),margin,289);doc.text(i+' / '+pages,194,289,{align:'right'});
     }
     doc.setProperties({title:data.name+' - Currículo',author:data.name,subject:data.title});
     return doc;
