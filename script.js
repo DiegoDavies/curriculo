@@ -2,13 +2,17 @@ const mobileMenuButton = document.getElementById('mobile-menu-button');
 const mobileMenu = document.getElementById('mobile-menu');
 
 mobileMenuButton.addEventListener('click', () => {
-  mobileMenu.classList.toggle('hidden');
+  const isOpen = mobileMenu.classList.toggle('hidden') === false;
+  mobileMenuButton.setAttribute('aria-expanded', String(isOpen));
+  mobileMenuButton.setAttribute('aria-label', isOpen ? 'Fechar menu' : 'Abrir menu');
 });
 
 const mobileLinks = mobileMenu.querySelectorAll('a');
 mobileLinks.forEach(link => {
   link.addEventListener('click', () => {
     mobileMenu.classList.add('hidden');
+    mobileMenuButton.setAttribute('aria-expanded', 'false');
+    mobileMenuButton.setAttribute('aria-label', 'Abrir menu');
   });
 });
 
@@ -45,13 +49,15 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     e.preventDefault();
 
     const targetId = this.getAttribute('href');
-    if (targetId === '#') return;
+    if (targetId === '#') { window.scrollTo({ top: 0 }); return; }
 
     const targetElement = document.querySelector(targetId);
     if (targetElement) {
+      targetElement.setAttribute('tabindex', '-1');
+      targetElement.focus({ preventScroll: true });
       window.scrollTo({
         top: targetElement.offsetTop - 80,
-        behavior: 'smooth'
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
       });
     }
   });
@@ -81,25 +87,6 @@ sections.forEach(section => {
   observer.observe(section);
 });
 
-const skillBars = document.querySelectorAll('.skill-bar');
-
-const skillObserver = new IntersectionObserver((entries, observer) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      const width = entry.target.style.width;
-      entry.target.style.width = '0';
-      setTimeout(() => {
-        entry.target.style.width = width;
-      }, 100);
-      observer.unobserve(entry.target);
-    }
-  });
-}, observerOptions);
-
-skillBars.forEach(bar => {
-  skillObserver.observe(bar);
-});
-
 const navbar = document.getElementById('navbar');
 
 window.addEventListener('scroll', () => {
@@ -109,36 +96,6 @@ window.addEventListener('scroll', () => {
     navbar.classList.remove('shadow-md');
   }
 });
-
-// const contactForm = document.querySelector('form');
-// if (contactForm) {
-//   contactForm.addEventListener('submit', function(e) {
-//     e.preventDefault();
-
-//     const nameInput = document.getElementById('name');
-//     const emailInput = document.getElementById('email');
-//     const subjectInput = document.getElementById('subject');
-//     const messageInput = document.getElementById('message');
-
-//     if (!nameInput.value || !emailInput.value || !messageInput.value) {
-//       alert('Por favor, preencha todos os campos obrigatÃ³rios.');
-//       return;
-//     }
-
-//     const submitButton = contactForm.querySelector('button[type="submit"]');
-//     const originalText = submitButton.innerHTML;
-
-//     submitButton.disabled = true;
-//     submitButton.innerHTML = 'Enviando...';
-
-//     setTimeout(() => {
-//       alert('Mensagem enviada com sucesso! Obrigado pelo contato.');
-//       contactForm.reset();
-//       submitButton.disabled = false;
-//       submitButton.innerHTML = originalText;
-//     }, 1500);
-//   });
-// }
 
 const nomeMeses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -201,3 +158,39 @@ function permitirSomenteNumeros(e) {
     e.preventDefault();
   }
 }
+
+// Native FormSubmit navigation is preserved, including CAPTCHA and redirect.
+const contactForm = document.querySelector('form');
+const submitButton = contactForm?.querySelector('button[type="submit"]');
+const formStatus = document.getElementById('form-status');
+function resetFormState() {
+  if (!submitButton) return;
+  submitButton.disabled = false;
+  submitButton.textContent = 'Enviar mensagem';
+  contactForm.removeAttribute('aria-busy');
+  formStatus.textContent = '';
+}
+contactForm?.addEventListener('submit', (event) => {
+  if (!navigator.onLine) {
+    event.preventDefault();
+    formStatus.textContent = 'Sem conexão. Verifique sua internet e tente novamente.';
+    return;
+  }
+  contactForm.setAttribute('aria-busy', 'true');
+  submitButton.disabled = true;
+  submitButton.textContent = 'Enviando...';
+  formStatus.textContent = 'Aguarde o redirecionamento para a verificação de envio.';
+  // Restore retry ability if the provider navigation does not complete.
+  window.setTimeout(resetFormState, 15000);
+});
+window.addEventListener('pageshow', resetFormState);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !mobileMenu.classList.contains('hidden')) {
+    mobileMenu.classList.add('hidden');
+    mobileMenuButton.setAttribute('aria-expanded', 'false');
+    mobileMenuButton.setAttribute('aria-label', 'Abrir menu');
+    mobileMenuButton.focus();
+  }
+});
+const year = document.getElementById('copyright-year');
+if (year) year.textContent = new Date().getFullYear();

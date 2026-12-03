@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /index_old.html
+Sitemap: https://www.diegosousa.dev/sitemap.xml
